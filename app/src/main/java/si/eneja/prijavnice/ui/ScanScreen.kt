@@ -92,9 +92,11 @@ fun ScanScreen(vm: AppViewModel) {
                 .imePadding(),
         ) {
             val last = s.forms.lastOrNull()
+            val plan = rememberPeakPiles(vm)
             Text(
-                if (last == null) "Slikaj prvo prijavnico. Po slikanju jo položi z obrazom navzgor na kup."
-                else "Zadnja (#${s.forms.size}): ${last.name} – ${last.program}",
+                if (last == null) "Slikaj prvi list. Po slikanju ga položi z obrazom navzgor na nov kup."
+                else "Zadnja (#${s.forms.size}): ${last.name}" +
+                    (plan?.let { " · največ kupčkov: ${it.peakPiles}" } ?: ""),
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFE8F0FB))
@@ -141,8 +143,8 @@ fun ScanScreen(vm: AppViewModel) {
                 ReviewPanel(
                     vm = vm,
                     initial = r,
-                    onSave = { prog, name ->
-                        vm.addForm(prog, name, r.raw)
+                    onSave = { name ->
+                        vm.addName(name, r.raw)
                         result = null
                     },
                     onRetake = { result = null },
@@ -155,7 +157,7 @@ fun ScanScreen(vm: AppViewModel) {
         val last = s.forms.lastOrNull()
         if (last != null) ConfirmDialog(
             "Razveljavi zadnjo?",
-            "Izbriše prijavnico #${s.forms.size}: ${last.name} (${last.program}). Odstrani jo tudi z vrha kupa.",
+            "Izbriše prijavnico #${s.forms.size}: ${last.name}. Odstrani jo tudi z vrha kupa.",
             "Izbriši",
             onConfirm = { vm.deleteForm(last.id) },
             onDismiss = { confirmUndo = false },
@@ -254,17 +256,13 @@ private fun CameraView(
 private fun ReviewPanel(
     vm: AppViewModel,
     initial: ScanResult,
-    onSave: (String, String) -> Unit,
+    onSave: (String) -> Unit,
     onRetake: () -> Unit,
 ) {
     val s by vm.session.collectAsState()
-    var program by remember(initial) { mutableStateOf(initial.program) }
     var name by remember(initial) { mutableStateOf(initial.name) }
     var showRaw by remember { mutableStateOf(false) }
-    val canonical = if (program.isBlank()) "" else vm.canonicalProgram(program)
-    val duplicate = s.forms.indexOfFirst {
-        it.name.equals(name.trim(), ignoreCase = true) && it.program == canonical
-    }
+    val duplicate = s.forms.indexOfFirst { it.name.equals(name.trim(), ignoreCase = true) }
 
     Column(
         Modifier
@@ -273,51 +271,32 @@ private fun ReviewPanel(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Preveri prebrano:", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = program,
-            onValueChange = { program = it },
-            label = { Text("Program") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
-        if (canonical.isNotEmpty() && canonical != program.trim()) {
-            Text("→ shranjeno kot: $canonical", color = Green, fontSize = 13.sp)
-        } else if (canonical.isNotEmpty() && canonical !in s.programs) {
-            Text("Nov program (doda se na seznam)", color = Orange, fontSize = 13.sp)
-        }
-        if (s.programs.isNotEmpty()) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                s.programs.forEach { p ->
-                    FilterChip(selected = canonical == p, onClick = { program = p }, label = { Text(p) })
-                }
-            }
-        }
+        Text("Preveri prebrano ime:", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Učenec (ime in priimek)") },
+            label = { Text("Učenec (priimek in ime)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         )
+        if (initial.name.isBlank()) {
+            Text("Imena nisem našel – vpiši ga ali slikaj znova.", color = Orange)
+        }
         if (duplicate >= 0) {
-            Text("Pozor: ta prijavnica je morda že skenirana (#${duplicate + 1}).", color = Color(0xFFB00020))
+            Text("Pozor: to ime je že slikano (#${duplicate + 1}).", color = Color(0xFFB00020))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f).height(56.dp)) { Text("Slikaj znova") }
             Button(
-                onClick = { onSave(program, name) },
-                enabled = program.isNotBlank() && name.isNotBlank(),
+                onClick = { onSave(name) },
+                enabled = name.isNotBlank(),
                 modifier = Modifier.weight(1.4f).height(56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Green),
             ) { Text("Shrani ✓", fontSize = 18.sp) }
         }
-        Hint("Po shranjevanju prijavnico položi z obrazom navzgor na vrh kupa.")
+        Hint("Po shranjevanju list položi z obrazom navzgor na vrh novega kupa.")
         TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Skrij prebrano besedilo" else "Pokaži prebrano besedilo") }
         if (showRaw) Text(initial.raw.ifBlank { "(ni besedila)" }, fontSize = 12.sp)
     }

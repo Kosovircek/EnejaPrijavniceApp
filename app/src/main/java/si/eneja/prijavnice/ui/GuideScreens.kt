@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import si.eneja.prijavnice.AppViewModel
 import si.eneja.prijavnice.NavCmd
+import si.eneja.prijavnice.PILE
 import si.eneja.prijavnice.Screen
 import si.eneja.prijavnice.core.Distribution
 import si.eneja.prijavnice.core.SortMove
@@ -196,75 +197,6 @@ fun Guide(
     }
 }
 
-// ---------------- 2. Razdeljevanje po programih ----------------
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun DistributeScreen(vm: AppViewModel) {
-    val s by vm.session.collectAsState()
-    val programs = s.forms.map { it.program }
-    val steps = remember(programs) { Distribution.steps(programs) }
-    val idx = s.distStep.coerceIn(0, steps.size)
-
-    Guide(
-        vm = vm,
-        title = "Razdeljevanje",
-        total = steps.size,
-        index = idx,
-        onIndex = { i -> vm.update { it.copy(distStep = i.coerceIn(0, steps.size)) } },
-        speech = { i ->
-            if (i >= steps.size) "Končano. Vse prijavnice so razdeljene."
-            else {
-                val st = steps[i]
-                buildString {
-                    if (s.speakNames) append(s.forms[st.formIndex].name).append(". ")
-                    if (st.firstOfProgram) append("Nov kupček. ")
-                    append(st.program)
-                }
-            }
-        },
-        onExit = { vm.screen = Screen.Home },
-    ) { i ->
-        if (i >= steps.size) {
-            Text("✓ Razdeljeno!", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Green)
-            val firsts = steps.filter { it.firstOfProgram }
-            val counts = programs.groupingBy { it }.eachCount()
-            firsts.forEach { st ->
-                Text("Kupček ${st.pileNumber}: ${st.program} (${counts[st.program]})", fontSize = 18.sp)
-            }
-            Hint("Kupčkov ne premešaj – aplikacija ve, v kakšnem vrstnem redu je vsak.")
-            Button(onClick = { vm.screen = Screen.SortPick }) { Text("3. Razvrsti po abecedi") }
-        } else {
-            val st = steps[i]
-            val f = s.forms[st.formIndex]
-            if (i == 0) {
-                Hint("Kup položi pred sebe z obrazom navzgor. Na vrhu mora biti zadnja slikana prijavnica.")
-            }
-            Text("Vrhnja prijavnica:", fontSize = 16.sp, color = Color.Gray)
-            Text(f.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("položi na kupček", fontSize = 16.sp, color = Color.Gray)
-            if (st.firstOfProgram) {
-                Text(
-                    "NOV KUPČEK",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .background(Orange, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
-            Text("${st.pileNumber}", fontSize = 96.sp, fontWeight = FontWeight.Black, color = Blue)
-            Text(st.program, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 38.sp)
-            val seen = steps.subList(0, i + 1).filter { it.firstOfProgram }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                seen.forEach { p ->
-                    Chip("${p.pileNumber}: ${p.program}", highlight = p.program == st.program)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun Chip(text: String, highlight: Boolean, color: Color = Blue) {
     Text(
@@ -279,56 +211,17 @@ private fun Chip(text: String, highlight: Boolean, color: Color = Blue) {
 
 // ---------------- 3. Razvrščanje po abecedi ----------------
 
-@Composable
-fun SortPickScreen(vm: AppViewModel) {
-    val s by vm.session.collectAsState()
-    val counts = s.forms.groupingBy { it.program }.eachCount()
-    val order = Distribution.steps(s.forms.map { it.program }).filter { it.firstOfProgram }
-
-    Page("Razvrsti po abecedi", onBack = { vm.screen = Screen.Home }) { pad ->
-        Column(
-            Modifier
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Hint(
-                "Izberi kupček programa. Kupček mora biti tak, kot je nastal pri razdeljevanju (z obrazom navzgor, nič premešan). " +
-                    "Na koncu bo urejen od A (zgoraj) do Ž (spodaj)" +
-                    (if (s.sortBySurname) ", po priimku." else ", po imenu, kot je napisano."),
-            )
-            order.forEach { st ->
-                val p = st.program
-                val step = s.sortStep[p] ?: 0
-                Card(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { vm.screen = Screen.Sort(p) },
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Kupček ${st.pileNumber}: $p", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${counts[p] ?: 0} prijavnic" + if (step > 0) " · napredek: korak $step" else "",
-                            color = Color.Gray,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SortScreen(vm: AppViewModel, program: String) {
+fun SortScreen(vm: AppViewModel) {
+    val program = PILE
     val s by vm.session.collectAsState()
-    val plan by produceState<SortPlan?>(null, s.forms, s.sortBySurname, program) {
-        value = vm.planFor(program)
+    val plan by produceState<SortPlan?>(null, s.forms, s.sortBySurname) {
+        value = vm.planFor()
     }
     val p = plan
     if (p == null) {
-        Page(program, onBack = { vm.screen = Screen.SortPick }) { pad ->
+        Page("Razvrščanje", onBack = { vm.screen = Screen.Home }) { pad ->
             Box(
                 Modifier
                     .fillMaxSize()
@@ -350,7 +243,7 @@ fun SortScreen(vm: AppViewModel, program: String) {
 
     Guide(
         vm = vm,
-        title = program,
+        title = "Razvrščanje po abecedi",
         total = total,
         index = idx,
         onIndex = { i -> vm.update { it.copy(sortStep = it.sortStep + (program to i.coerceIn(0, total))) } },
@@ -373,7 +266,7 @@ fun SortScreen(vm: AppViewModel, program: String) {
                 }
             }
         },
-        onExit = { vm.screen = Screen.SortPick },
+        onExit = { vm.screen = Screen.Home },
     ) { i ->
         if (i >= total) {
             Text("✓ Urejeno!", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Green)
@@ -383,12 +276,12 @@ fun SortScreen(vm: AppViewModel, program: String) {
                 Text("Na vrhu: ${name(out.first())}", fontSize = 18.sp)
                 Text("Na dnu: ${name(out.last())}", fontSize = 18.sp)
             }
-            Button(onClick = { vm.screen = Screen.SortPick }) { Text("Naslednji program") }
+            Button(onClick = { vm.screen = Screen.Home }) { Text("Na začetek (nov kupček)") }
         } else {
             if (i == 0) {
                 val src = p.states[0].source
                 Hint(
-                    "Kupček »$program« položi pred sebe z obrazom navzgor. Na vrhu mora biti ${name(src.first())}. " +
+                    "Slikani kupček položi pred sebe z obrazom navzgor. Na vrhu mora biti ${name(src.first())} (zadnja slikana). " +
                         "Pripravi prostor za končni kup in največ ${p.peakPiles} pomožnih kupčkov (mesta 1, 2, 3 …).",
                 )
             }

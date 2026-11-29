@@ -48,8 +48,8 @@ fun FormsScreen(vm: AppViewModel) {
     Page("Prijavnice (${s.forms.size})", onBack = { vm.screen = Screen.Home }) { pad ->
         Column(Modifier.padding(pad)) {
             Hint(
-                "  Vrstni red je vrstni red slikanja (#1 je na dnu kupa). Popravek imena je vedno varen; " +
-                    "programa ali brisanja po razdelitvi raje ne spreminjaj.",
+                "  Vrstni red je vrstni red slikanja (#1 je na dnu kupa, zadnja na vrhu). Popravek imena je vedno varen; " +
+                    "brisanje le, če list tudi fizično odstraniš s kupa.",
             )
             LazyColumn(Modifier.fillMaxSize()) {
                 itemsIndexed(s.forms, key = { _, f -> f.id }) { i, f ->
@@ -63,7 +63,6 @@ fun FormsScreen(vm: AppViewModel) {
                         Text("#${i + 1}", modifier = Modifier.width(52.dp), color = Color.Gray)
                         Column(Modifier.weight(1f)) {
                             Text(f.name.ifBlank { "(brez imena)" }, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text(f.program, fontSize = 14.sp, color = Color(0xFF444444))
                         }
                     }
                     HorizontalDivider()
@@ -92,17 +91,13 @@ private fun EditFormDialog(vm: AppViewModel, f: Form, onDismiss: () -> Unit) {
                     value = name, onValueChange = { name = it }, label = { Text("Učenec") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 )
-                OutlinedTextField(value = program, onValueChange = { program = it }, label = { Text("Program") }, singleLine = true)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    s.programs.forEach { p -> FilterChip(selected = p == program, onClick = { program = p }, label = { Text(p) }) }
-                }
                 TextButton(onClick = { confirmDelete = true }) { Text("Izbriši prijavnico", color = Color(0xFFB00020)) }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { vm.editForm(f.id, program, name); onDismiss() },
-                enabled = name.isNotBlank() && program.isNotBlank(),
+                onClick = { vm.update { st -> st.copy(forms = st.forms.map { if (it.id == f.id) it.copy(name = name.trim()) else it }) }; onDismiss() },
+                enabled = name.isNotBlank(),
             ) { Text("Shrani") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Prekliči") } },
@@ -134,7 +129,7 @@ fun SettingsScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Toggle("Razvrsti po priimku (zadnja beseda imena)", s.sortBySurname) { v -> vm.update { it.copy(sortBySurname = v) } }
-            Hint("Izklopljeno: po abecedi točno tako, kot je ime napisano (npr. »Ana Novak« pod A).")
+            Hint("Izklopljeno (priporočeno): po abecedi točno tako, kot je ime napisano. Na prijavnicah je »Priimek in ime«, zato je to že po priimku.")
             Toggle("Govorjena navodila", s.speakEnabled) { v -> vm.update { it.copy(speakEnabled = v) } }
             Toggle("Izgovori tudi ime učenca", s.speakNames) { v -> vm.update { it.copy(speakNames = v) } }
             when (vm.speaker.slovenianAvailable) {
@@ -156,20 +151,8 @@ fun SettingsScreen(vm: AppViewModel) {
             TextButton(onClick = { vm.speaker.speak("Kozmetični tehnik. Kupček tri. Končni kup.") }) { Text("Preizkusi glas") }
 
             HorizontalDivider()
-            Text("Programi", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Hint("Prebrano ime programa se samodejno poveže z najbolj podobnim s tega seznama.")
-            s.programs.forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("$p (${counts[p] ?: 0})", modifier = Modifier.weight(1f))
-                    TextButton(onClick = { renaming = p }) { Text("Preimenuj") }
-                    if ((counts[p] ?: 0) == 0) TextButton(onClick = { vm.deleteProgram(p) }) { Text("Briši") }
-                }
-            }
-            TextButton(onClick = { adding = true }) { Text("+ Dodaj program") }
-
-            HorizontalDivider()
             TextButton(onClick = { confirmReset = true }) {
-                Text("Nova seja (izbriši vse prijavnice)", color = Color(0xFFB00020))
+                Text("Nov kupček (izbriši vse prijavnice)", color = Color(0xFFB00020))
             }
         }
     }
@@ -180,7 +163,7 @@ fun SettingsScreen(vm: AppViewModel) {
     if (adding) TextInputDialog("Nov program", "", onDismiss = { adding = false }) { vm.addProgram(it) }
     if (confirmReset) ConfirmDialog(
         "Nova seja?",
-        "Izbrišejo se vse skenirane prijavnice in napredek. Seznam programov ostane.",
+        "Izbrišejo se vse slikane prijavnice in napredek razvrščanja.",
         "Izbriši vse",
         onConfirm = { vm.resetSession() },
         onDismiss = { confirmReset = false },

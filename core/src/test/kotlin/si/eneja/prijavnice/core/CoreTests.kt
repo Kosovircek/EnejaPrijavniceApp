@@ -198,6 +198,38 @@ class FormExtractorTest {
     @Test fun zdruzene() = run(merge = true, known = false)
     @Test fun zdruzeneZnani() = run(merge = true, known = true)
 
+    /** Postavitev prave prijavnice (»Prijavnica na izpit«): ime je pod oznako »Priimek in ime:«. */
+    private fun realForm(): List<OcrLine> {
+        var y = 300
+        val rows = listOf(
+            "Matična številka:" to "Predmet:", "GSHD0066" to "Slovenske narodne jedi",
+            "Priimek in ime:" to "Letnik:", "Centa Nika" to "3.",
+            "Naslov:" to "Učitelj:", "Bernekerjeva 30, 1000 Ljubljana" to "Ana Stepančič",
+            "Datum in ura preizkusa:" to "Datum prijave:", "16. 10. 2026 18:00" to "23. 9. 2026",
+            "Izpit opravljam: 1." to "",
+        )
+        val out = arrayListOf(
+            OcrLine("Šolski program: gastronomske in hotelske storitve srednje poklicno izobraževanje", 60, 60, 1150, 85),
+            OcrLine("PRIJAVNICA NA IZPIT", 380, 150, 900, 210),
+        )
+        for ((l, r) in rows) {
+            out.add(OcrLine(l, 110, y, 110 + l.length * 13, y + 26))
+            if (r.isNotEmpty()) out.add(OcrLine(r, 640, y, 640 + r.length * 13, y + 26))
+            y += 38
+        }
+        out.add(OcrLine("Podpis:", 800, y + 20, 880, y + 46))
+        out.add(OcrLine("Tema pisnega dela izpita, grafičnega ali drugega izdelka, storitve oziroma nastopa", 60, y + 120, 1100, y + 146))
+        out.add(OcrLine("Vprašanja pri ustnem delu izpita:", 60, y + 400, 500, y + 426))
+        out.add(OcrLine("Opišite značilnosti štajerske tradicionalne kuhinje? Predstavite pripravo belokranjske pogače!", 60, y + 440, 1150, y + 466))
+        return out
+    }
+
+    @Test
+    fun pravaPrijavnica() {
+        assertEquals("Centa Nika", FormExtractor.extract(realForm(), emptyList()).name)
+        assertEquals("Centa Nika", FormExtractor.extract(mergeRows(realForm()), emptyList()).name)
+    }
+
     @Test
     fun ujemanjeProgramov() {
         val known = listOf("Logistični tehnik", "Kozmetični tehnik", "Frizer")

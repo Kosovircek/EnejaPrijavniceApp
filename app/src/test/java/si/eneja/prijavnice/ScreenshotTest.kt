@@ -30,8 +30,8 @@ class ScreenshotTest {
     )
 
     private fun demo(): SessionData {
-        val forms = names.mapIndexed { i, n -> Form(i + 1, programs[(i * 7 + i / 3) % programs.size], n) }
-        return SessionData(forms = forms, programs = programs, nextId = forms.size + 1, speakEnabled = false)
+        val forms = names.mapIndexed { i, n -> Form(i + 1, PILE, n.split(" ").let { it[1] + " " + it[0] }) }
+        return SessionData(forms = forms, nextId = forms.size + 1, speakEnabled = false)
     }
 
     private fun shot(name: String, setup: (AppViewModel) -> Unit) {
@@ -45,24 +45,21 @@ class ScreenshotTest {
     fun zasloni() {
         val data = demo()
         shot("1_domov") { it.update { data }; it.screen = Screen.Home }
+        Thread.sleep(2000) // izračun največjega števila kupčkov teče v ozadju
+        shot("1_domov") { it.screen = Screen.Home }
         shot("2_slikanje_pregled") {
-            it.scanPreview = ScanResult("Kozmetični tehnik", "Sara Čuk", "")
+            it.scanPreview = ScanResult("", "Centa Nika", "")
             it.screen = Screen.Scan
         }
-        shot("3_razdeljevanje") { vm -> vm.update { it.copy(distStep = 6) }; vm.screen = Screen.Distribute }
-        shot("4_izbira_programa") { it.screen = Screen.SortPick }
-
         val vm = ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        val program = data.forms.groupingBy { it.program }.eachCount().maxBy { it.value }.key
-        val plan = runBlocking { vm.planFor(program) }
-        // korak, kjer sta na mizi vsaj dva pomožna kupčka in gre prijavnica na kupček
+        val plan = runBlocking { vm.planFor() }
         val step = plan.moves.indices.firstOrNull { i ->
             plan.states[i].piles.size >= 2 && plan.moves[i] is SortMove.SourceToPile
         } ?: 0
-        shot("5_abecedno_korak") { v -> v.update { it.copy(sortStep = mapOf(program to step)) }; v.screen = Screen.Sort(program) }
+        shot("5_abecedno_korak") { v -> v.update { it.copy(sortStep = mapOf(PILE to step)) }; v.screen = Screen.Sort }
         val outStep = plan.moves.indices.firstOrNull { it > step && plan.moves[it] is SortMove.PileToOutput } ?: step
-        shot("6_abecedno_na_koncni_kup") { v -> v.update { it.copy(sortStep = mapOf(program to outStep)) } }
-        shot("7_abecedno_koncano") { v -> v.update { it.copy(sortStep = mapOf(program to plan.moves.size)) } }
+        shot("6_abecedno_na_koncni_kup") { v -> v.update { it.copy(sortStep = mapOf(PILE to outStep)) } }
+        shot("7_abecedno_koncano") { v -> v.update { it.copy(sortStep = mapOf(PILE to plan.moves.size)) } }
         shot("8_seznam") { it.screen = Screen.Forms }
         shot("9_nastavitve") { it.screen = Screen.Settings }
     }

@@ -7,27 +7,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import si.eneja.prijavnice.AppViewModel
+import si.eneja.prijavnice.PILE
 import si.eneja.prijavnice.Screen
+import si.eneja.prijavnice.core.SortPlan
+
+/** Največ pomožnih kupčkov hkrati na mizi za trenutno slikani kupček (null = še računam). */
+@Composable
+fun rememberPeakPiles(vm: AppViewModel): SortPlan? {
+    val s by vm.session.collectAsState()
+    val plan by produceState<SortPlan?>(null, s.forms, s.sortBySurname) {
+        value = if (s.forms.isEmpty()) null else vm.planFor()
+    }
+    return plan
+}
 
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     val s by vm.session.collectAsState()
     val n = s.forms.size
-    val counts = s.forms.groupingBy { it.program }.eachCount()
+    val plan = rememberPeakPiles(vm)
+    val step = s.sortStep[PILE] ?: 0
+    var confirmNew by remember { mutableStateOf(false) }
 
     Page("Prijavnice", onBack = null) { pad ->
         Column(
@@ -38,33 +56,39 @@ fun HomeScreen(vm: AppViewModel) {
         ) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Skeniranih prijavnic: $n", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    if (counts.isNotEmpty()) {
-                        Text("Programov: ${counts.size}", fontSize = 16.sp)
-                        counts.entries.sortedByDescending { it.value }.forEach { (p, c) ->
-                            Text("• $p: $c", fontSize = 14.sp, color = Color(0xFF444444))
+                    Text("Slikanih prijavnic: $n", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    if (n > 0) {
+                        if (plan != null) {
+                            Text(
+                                "Največ kupčkov hkrati: ${plan.peakPiles}",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Blue,
+                            )
+                            Text(
+                                "(pomožni kupčki 1–${plan.peakPiles}, poleg tega še slikani kup in končni kup) · ${plan.moves.size} korakov",
+                                fontSize = 14.sp,
+                                color = Color(0xFF444444),
+                            )
+                        } else {
+                            Text("Računam število kupčkov …", fontSize = 14.sp, color = Color.Gray)
                         }
                     }
                 }
             }
 
             BigStep(
-                "1. Slikanje prijavnic",
-                "Slikaj eno za drugo. Vsako po slikanju položi z obrazom navzgor NA VRH kupa.",
+                "1. Slikaj kupček",
+                "Kupček enega programa slikaj list za listom. Vsak slikan list položi z obrazom navzgor NA VRH novega kupa.",
             ) { vm.screen = Screen.Scan }
 
             BigStep(
-                "2. Razdeli po programih",
-                if (n == 0) "Najprej slikaj prijavnice." else
-                    "Korak ${minOf(s.distStep, n)} / $n. Jemlji z vrha kupa, app pove, na kateri kupček.",
+                "2. Razvrsti po abecedi",
+                if (n == 0) "Najprej slikaj prijavnice."
+                else if (step > 0) "Nadaljuj: korak $step" + (plan?.let { " / ${it.moves.size}" } ?: "")
+                else "App pove, na kateri kupček gre vsak list.",
                 enabled = n > 0,
-            ) { vm.screen = Screen.Distribute }
-
-            BigStep(
-                "3. Razvrsti program po abecedi",
-                "Izberi kupček programa in sledi navodilom.",
-                enabled = n > 0,
-            ) { vm.screen = Screen.SortPick }
+            ) { vm.screen = Screen.Sort }
 
             OutlinedButton(
                 onClick = { vm.screen = Screen.Forms },
@@ -75,9 +99,21 @@ fun HomeScreen(vm: AppViewModel) {
             OutlinedButton(
                 onClick = { vm.screen = Screen.Settings },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Nastavitve in programi") }
+            ) { Text("Nastavitve") }
+            if (n > 0) {
+                TextButton(onClick = { confirmNew = true }, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("Nov kupček (izbriši trenutnega)", color = Color(0xFFB00020))
+                }
+            }
         }
     }
+    if (confirmNew) ConfirmDialog(
+        "Nov kupček?",
+        "Izbrišejo se vse slikane prijavnice tega kupčka in napredek razvrščanja.",
+        "Izbriši",
+        onConfirm = { vm.resetSession() },
+        onDismiss = { confirmNew = false },
+    )
 }
 
 @Composable
@@ -89,7 +125,6 @@ private fun BigStep(title: String, subtitle: String, enabled: Boolean = true, on
             .fillMaxWidth()
             .padding(top = 12.dp)
             .heightIn(min = 88.dp),
-        colors = ButtonDefaults.buttonColors(),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)

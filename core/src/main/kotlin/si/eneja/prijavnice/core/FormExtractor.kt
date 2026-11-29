@@ -87,6 +87,7 @@ object FormExtractor {
         "ucitelj", "uciteljica", "mentor", "mentorica", "profesor", "profesorica", "razrednik", "razredničarka",
         "datum", "ocena", "opis", "program", "razred", "oddelek", "podpis", "predmet", "letnik",
         "solsko leto", "telefon", "e-posta", "email", "naslov", "rojen", "emso", "opombe",
+        "maticna", "izpit", "solski program", "tema",
     ).map { TextNorm.norm(it) }
 
     private val NOT_PROGRAM = listOf(

@@ -33,13 +33,13 @@ sealed interface Screen {
     data object Home : Screen
     data object Scan : Screen
     data object Forms : Screen
-    data object Distribute : Screen
-    data object SortPick : Screen
-    data class Sort(val program: String) : Screen
+    data object Sort : Screen
     data object Settings : Screen
 }
 
 data class ScanResult(val program: String, val name: String, val raw: String, val error: String? = null)
+
+const val PILE = "Kupček"
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SessionStore(app)
@@ -82,20 +82,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Slikanje ----------
 
+    /**
+     * Prebere prijavnico. Če imena ne najde, poskusi še s sliko, zasukano za 90°, 270° in 180°
+     * (prijavnica je lahko na mizi obrnjena počez).
+     */
     fun recognize(bitmap: Bitmap, rotation: Int, onDone: (ScanResult) -> Unit) {
-        val input = InputImage.fromBitmap(bitmap, rotation)
-        recognizer.process(input)
-            .addOnSuccessListener { text ->
-                val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
-                    val b = l.boundingBox ?: return@mapNotNull null
-                    OcrLine(l.text, b.left, b.top, b.right, b.bottom)
+        val tries = listOf(0, 90, 270, 180).map { (rotation + it) % 360 }
+        var first: ScanResult? = null
+        fun attempt(i: Int) {
+            if (i >= tries.size) {
+                onDone(first ?: ScanResult("", "", ""))
+                return
+            }
+            recognizer.process(InputImage.fromBitmap(bitmap, tries[i]))
+                .addOnSuccessListener { text ->
+                    val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
+                        val b = l.boundingBox ?: return@mapNotNull null
+                        OcrLine(l.text, b.left, b.top, b.right, b.bottom)
+                    }
+                    val ex = FormExtractor.extract(lines, _session.value.programs)
+                    val r = ScanResult(ex.program, ex.name, text.text)
+                    if (first == null) first = r
+                    if (ex.name.isNotBlank()) onDone(r) else attempt(i + 1)
                 }
-                val ex = FormExtractor.extract(lines, _session.value.programs)
-                onDone(ScanResult(ex.program, ex.name, text.text))
-            }
-            .addOnFailureListener { e ->
-                onDone(ScanResult("", "", "", e.message ?: "Napaka pri branju"))
-            }
+                .addOnFailureListener { e ->
+                    if (i == 0) onDone(ScanResult("", "", "", e.message ?: "Napaka pri branju")) else attempt(i + 1)
+                }
+        }
+        attempt(0)
+    }
+
+    /** Doda prijavnico na trenutni kupček (vsi listi so istega programa). */
+    fun addName(name: String, raw: String) = update { s ->
+        s.copy(
+            forms = s.forms + Form(s.nextId, PILE, name.trim().replace(Regex("\\s+"), " "), raw),
+            nextId = s.nextId + 1,
+        )
     }
 
     /** Vrne obstoječ program, če je ime dovolj podobno, sicer očiščeno novo ime. */
@@ -166,10 +188,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var planCache: Pair<PlanKey, SortPlan>? = null
 
-    suspend fun planFor(program: String): SortPlan {
+    suspend fun planFor(): SortPlan {
         val s = _session.value
-        // Po razdelitvi je na kupčku programa od vrha navzdol vrstni red enak vrstnemu redu slikanja.
-        val pile = s.forms.filter { it.program == program }
+        val program = PILE
+        // Vsako slikano prijavnico položiš na vrh novega kupa: zadnja slikana je na vrhu.
+        val pile = s.forms.reversed()
         val keys = pile.map { NameKeys.sortKey(it.name, s.sortBySurname) }
         val key = PlanKey(program, pile.map { it.id }, keys)
         planCache?.let { if (it.first == key) return it.second }

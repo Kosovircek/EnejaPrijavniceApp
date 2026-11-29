@@ -48,15 +48,13 @@ fun AppTheme(content: @Composable () -> Unit) {
 fun AppRoot(vm: AppViewModel) {
     val screen = vm.screen
     if (screen != Screen.Home) {
-        BackHandler { vm.screen = if (screen is Screen.Sort) Screen.SortPick else Screen.Home }
+        BackHandler { vm.screen = Screen.Home }
     }
     when (screen) {
         Screen.Home -> HomeScreen(vm)
         Screen.Scan -> ScanScreen(vm)
         Screen.Forms -> FormsScreen(vm)
-        Screen.Distribute -> DistributeScreen(vm)
-        Screen.SortPick -> SortPickScreen(vm)
-        is Screen.Sort -> SortScreen(vm, screen.program)
+        Screen.Sort -> SortScreen(vm)
         Screen.Settings -> SettingsScreen(vm)
     }
 }

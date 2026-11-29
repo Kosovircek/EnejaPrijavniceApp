@@ -11,22 +11,20 @@ vsakega programa **po abecedi** učencev. Vse teče na telefonu, brez interneta.
 
 ## Uporaba
 
-**1. Slikanje.** Slikaj prijavnice eno za drugo. Aplikacija prebere program (vedno na vrhu prijavnice) in ime
-učenca (poišče oznako *Učenec*, *Ime in priimek*, *Dijak/inja* …). Preveri/popravi in tapni *Shrani*.
-Prijavnico po slikanju položi **z obrazom navzgor na vrh kupa**.
+Prijavnice najprej sam razdeliš po programih. Nato za vsak kupček (en program):
 
-**2. Razdeli po programih.** Kup pred tabo ima na vrhu zadnjo slikano. Aplikacija za vsako vrhnjo prijavnico
-pove (glas + velik napis), na kateri kupček programa gre. Pokaže tudi ime, da preveriš, ali imaš pravo.
+**1. Slikaj kupček.** Slikaj list za listom. Aplikacija prebere ime učenca (oznaka *Priimek in ime:*, *Učenec*,
+*Ime in priimek* …; če je list obrnjen počez, poskusi še zasukano sliko). Preveri/popravi in tapni *Shrani*.
+Vsak slikan list položi **z obrazom navzgor na vrh novega kupa**. Takoj vidiš, **koliko kupčkov bo največ hkrati**.
 
-**3. Razvrsti po abecedi.** Izberi kupček programa. Aplikacija ve, v kakšnem vrstnem redu je, in vodi korak za korakom:
+**2. Razvrsti po abecedi.** Aplikacija ve, v kakšnem vrstnem redu je kup, in vodi korak za korakom:
 
-- vrhnjo prijavnico položi na pomožni kupček *1, 2, 3 …* ali takoj na **končni kup**,
-- s pomožnega kupčka vrhnjo prenesi na končni kup,
+- vrhnji list položi na pomožni kupček *1, 2, 3 …* ali takoj na **končni kup**,
+- s pomožnega kupčka vrhnji list prenesi na končni kup,
 - včasih cel pomožni kupček položi na drugega (brez obračanja).
 
 Vse je ves čas z obrazom navzgor. Na koncu je končni kup urejen **od A (zgoraj) do Ž (spodaj)** po slovenski abecedi
-(č, š, ž). Aplikacija sproti odlaga na končni kup, kar je le mogoče, zato je pomožnih kupčkov čim manj
-(nikoli več kot dolžina najdaljšega »padajočega« zaporedja imen, kar je teoretični minimum).
+(č, š, ž), po imenu tako, kot je napisano (na prijavnicah »Priimek in ime« – torej po priimku).
 
 **Naprej / nazaj:** veliki gumbi, tap na sredino zaslona, **tipka za glasnost gor = naprej, dol = nazaj**
 (deluje tudi z gumbom na slušalkah), ali glasovno »naprej«, »nazaj«, »ponovi« (ikona 🎤).
