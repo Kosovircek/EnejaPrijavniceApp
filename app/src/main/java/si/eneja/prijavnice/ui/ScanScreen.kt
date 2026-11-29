@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -140,7 +141,7 @@ fun ScanScreen(vm: AppViewModel) {
                     }
                 }
             } else {
-                ReviewPanel(
+                Box(Modifier.weight(1f).fillMaxWidth()) { ReviewPanel(
                     vm = vm,
                     initial = r,
                     onSave = { name ->
@@ -148,7 +149,7 @@ fun ScanScreen(vm: AppViewModel) {
                         result = null
                     },
                     onRetake = { result = null },
-                )
+                ) }
             }
         }
     }
@@ -215,42 +216,54 @@ private fun CameraView(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { c ->
-                PreviewView(c).apply {
-                    this.controller = controller
-                    scaleType = PreviewView.ScaleType.FIT_CENTER
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        Text(
-            "Cela prijavnica naj bo v kadru. Tapni za ostrenje.",
-            color = Color.White,
-            fontSize = 13.sp,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 40.dp)
-                .background(Color(0x88000000))
-                .padding(6.dp),
-        )
-        Surface(
-            onClick = { capture() },
-            shape = CircleShape,
-            color = if (busy) Color.Gray else Color.White,
-            border = androidx.compose.foundation.BorderStroke(6.dp, Blue),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
-                .size(86.dp),
+    Column(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (busy) CircularProgressIndicator() else Text("SLIKAJ", fontWeight = FontWeight.Bold, color = Blue)
+            AndroidView(
+                factory = { c ->
+                    PreviewView(c).apply {
+                        this.controller = controller
+                        scaleType = PreviewView.ScaleType.FIT_CENTER
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Text(
+                "Cela prijavnica naj bo v kadru. Tapni za ostrenje.",
+                color = Color.White,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp)
+                    .background(Color(0x88000000))
+                    .padding(6.dp),
+            )
+        }
+        // Velik gumb čez celo širino, na istem mestu kot »Shrani« po slikanju
+        Button(
+            onClick = { capture() },
+            enabled = !busy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(BottomButtonPadding)
+                .height(BigButtonHeight),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(36.dp))
+                Text("  Berem …", fontSize = 24.sp)
+            } else {
+                Text("📷  SLIKAJ", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
+
+private val BigButtonHeight = 96.dp
+private val BottomButtonPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
 
 @Composable
 private fun ReviewPanel(
@@ -264,40 +277,52 @@ private fun ReviewPanel(
     var showRaw by remember { mutableStateOf(false) }
     val duplicate = s.forms.indexOfFirst { it.name.equals(name.trim(), ignoreCase = true) }
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("Preveri prebrano ime:", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Učenec (priimek in ime)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        )
-        if (initial.name.isBlank()) {
-            Text("Imena nisem našel – vpiši ga ali slikaj znova.", color = Orange)
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Preveri prebrano ime:", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Učenec (priimek in ime)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            )
+            if (initial.name.isBlank()) {
+                Text("Imena nisem našel – vpiši ga ali slikaj znova.", color = Orange)
+            }
+            if (duplicate >= 0) {
+                Text("Pozor: to ime je že slikano (#${duplicate + 1}).", color = Color(0xFFB00020))
+            }
+            Hint("Po shranjevanju list položi z obrazom navzgor na vrh novega kupa.")
+            TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Skrij prebrano besedilo" else "Pokaži prebrano besedilo") }
+            if (showRaw) Text(initial.raw.ifBlank { "(ni besedila)" }, fontSize = 12.sp)
         }
-        if (duplicate >= 0) {
-            Text("Pozor: to ime je že slikano (#${duplicate + 1}).", color = Color(0xFFB00020))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f).height(56.dp)) { Text("Slikaj znova") }
-            Button(
-                onClick = { onSave(name) },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.weight(1.4f).height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Green),
-            ) { Text("Shrani ✓", fontSize = 18.sp) }
-        }
-        Hint("Po shranjevanju list položi z obrazom navzgor na vrh novega kupa.")
-        TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Skrij prebrano besedilo" else "Pokaži prebrano besedilo") }
-        if (showRaw) Text(initial.raw.ifBlank { "(ni besedila)" }, fontSize = 12.sp)
+        OutlinedButton(
+            onClick = onRetake,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .height(64.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) { Text("↺  Slikaj znova", fontSize = 20.sp) }
+        Button(
+            onClick = { onSave(name) },
+            enabled = name.isNotBlank(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(BottomButtonPadding)
+                .height(BigButtonHeight),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Green),
+        ) { Text("✓  SHRANI", fontSize = 28.sp, fontWeight = FontWeight.Bold) }
     }
 }
